@@ -15,6 +15,7 @@ class Camera {
 		void setCameraAngle(std::array<double, 3> cameraAngle);
 		void performCameraRotation(double frameTime, double resolutionScaler, double changeX, double changeY);
 		void printCameraPosition();
+		void performZoom(double scalingFactor);
 
 	private:
 		double x;

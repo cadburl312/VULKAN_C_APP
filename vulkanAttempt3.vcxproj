@@ -160,6 +160,7 @@
     <ClInclude Include="GalaxyParser.h" />
     <ClInclude Include="GameStateTracker.h" />
     <ClInclude Include="QueueFamilyIndices.h" />
+    <ClInclude Include="RenderSpaceObject.h" />
     <ClInclude Include="SpaceObject.h" />
     <ClInclude Include="SpaceRegistry.h" />
     <ClInclude Include="SphereMesh.h" />

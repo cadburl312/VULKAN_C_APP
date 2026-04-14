@@ -82,23 +82,48 @@ void Camera::performCameraRotation(double frameTime, double resolutionScaler, do
 
     //alpha = (1 / 2 * pi);
 
-    z = z_focus_point + ( - 1 * (radius * ((std::cos(alpha)) * cos(0))));
-    y = y_focus_point + (radius * sin(0));
-    x = x_focus_point + (radius * (sin(alpha) * cos(0)));
+    z = z_focus_point + ( - 1 * (radius * ((std::cos(alpha)) * cos(beta))));
+    y = y_focus_point + (radius * sin(beta));
+    x = x_focus_point + (radius * (sin(alpha) * cos(beta)));
 
 } //REfactor rotational code
 
 void Camera::printCameraPosition()
 {
-    //std::cout << "Camera Position:\n";
-    //std::cout << "  x: " << x << "\n";
-    //std::cout << "  y: " << y << "\n";
-    //std::cout << "  z: " << z << "\n";
+    std::cout << "Camera Position:\n";
+    std::cout << "  x: " << x << "\n";
+    std::cout << "  y: " << y << "\n";
+    std::cout << "  z: " << z << "\n";
 
-    //std::cout << "Camera Angles:\n";
-    //std::cout << "  angleX: " << angleX << "\n";
-    //std::cout << "  angleY: " << angleY << "\n";
-    //std::cout << "  angleZ: " << angleZ << "\n";
+    
+        std::cout << "Camera Position focus :\n";
+        std::cout << "  x: " << x_focus_point << "\n";
+        std::cout << "  y: " << y_focus_point << "\n";
+        std::cout << "  z: " << z_focus_point << "\n";
+
+    ////std::cout << "Camera Angles:\n";
+    ////std::cout << "  angleX: " << angleX << "\n";
+    ////std::cout << "  angleY: " << angleY << "\n";
+    ////std::cout << "  angleZ: " << angleZ << "\n";
     std::cout << "alpha: " << alpha << "\n";
     std::cout << "beta: " << beta << "\n";
+}
+
+void Camera::performZoom(double scalingFactor)
+{
+    glm::dvec3 toCenterVector = glm::dvec3(this->x_focus_point,this->y_focus_point,this->z_focus_point);
+    glm::dvec3 positionVector = glm::dvec3(this->x, this->y, this->z);
+    glm::dvec3 toCenter = toCenterVector - positionVector;
+    double len = glm::length(toCenter);
+    glm::dvec3 scaledToCenter = toCenter / len;
+
+    double magnitude = glm::length(scaledToCenter);
+    glm::dvec3 result = positionVector + (scaledToCenter * (magnitude) * scalingFactor);
+    this->x = result.x;
+    this->y = result.y;
+    this->z = result.z;
+
+    this->printCameraPosition();
+
+
 }

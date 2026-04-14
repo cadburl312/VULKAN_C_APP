@@ -136,15 +136,12 @@ void BasicRender::cleanUp()
     vkFreeMemory(device, uniformBuffersMemory, nullptr);
     vkDestroyDescriptorSetLayout(device, descriptorSetLayout, nullptr);
     
-
-
-    for (int i = 0; i < textureImage.size(); i++) {
-        vkDestroySampler(device, textureSampler[i], nullptr);
-        vkDestroyImageView(device, textureImageView[i], nullptr);
-        vkDestroyImageView(device, textureImageView[i], nullptr);
-        vkDestroyImage(device, textureImage[i], nullptr);
-        vkFreeMemory(device, textureImageMemory[i], nullptr);
-    }
+    vkDestroySampler(device, textureSampler, nullptr);
+    vkDestroyImageView(device, textureImageView, nullptr);
+    vkDestroyImageView(device, textureImageView, nullptr);
+    vkDestroyImage(device, textureImage, nullptr);
+    vkFreeMemory(device, textureImageMemory, nullptr);
+    
     
     vkDestroyBuffer(device, indexBuffer, nullptr);
     vkFreeMemory(device, indexBufferMemory, nullptr);
@@ -466,11 +463,7 @@ void BasicRender::createDescriptorSets()
     poolSizes[1].type = VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER;
     poolSizes[1].descriptorCount = 1;
     poolSizes[0].type = VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER;
-    poolSizes[0].descriptorCount = static_cast<uint32_t>(textureImage.size());
-
-    std::cout << "size " << textureImageMemory.size();
-    std::cout << "size " << textureImageView.size();
-    std::cout << "size " << textureSampler.size();
+    poolSizes[0].descriptorCount = 1;
 
     
     VkDescriptorPoolCreateInfo poolInfo{};
@@ -515,25 +508,24 @@ void BasicRender::createDescriptorSets()
 
     // 3. Link texture to descriptor
 
-    std::vector<VkDescriptorImageInfo> imageInfos{};
-    imageInfos.resize(textureImage.size());
-    for (int i = 0; i < textureImage.size(); i++) {
-        imageInfos[i].imageLayout = VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL;
-        imageInfos[i].imageView = textureImageView[i];
-        imageInfos[i].sampler = textureSampler[i];
+    VkDescriptorImageInfo imageInfos{};
 
-        if (imageInfos[i].imageView == VK_NULL_HANDLE) {
-            throw std::runtime_error("Error: VkImageView is null!");
-        }
+    imageInfos.imageLayout = VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL;
+    imageInfos.imageView = textureImageView;
+    imageInfos.sampler = textureSampler;
 
-        if (imageInfos[i].sampler == VK_NULL_HANDLE) {
-            throw std::runtime_error("Error: VkSampler is null!");
-        }
-
-        if (imageInfos[i].imageLayout != VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL) {
-            throw std::runtime_error("Warning: imageLayout is not VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL\n");
-        }
+    if (imageInfos.imageView == VK_NULL_HANDLE) {
+        throw std::runtime_error("Error: VkImageView is null!");
     }
+
+    if (imageInfos.sampler == VK_NULL_HANDLE) {
+        throw std::runtime_error("Error: VkSampler is null!");
+    }
+
+    if (imageInfos.imageLayout != VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL) {
+        throw std::runtime_error("Warning: imageLayout is not VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL\n");
+    }
+    
 
 
     //VkDescriptorImageInfo imageInfo{};
@@ -566,8 +558,8 @@ void BasicRender::createDescriptorSets()
     descriptorWrites[0].dstBinding = 0;
     descriptorWrites[0].dstArrayElement = 0;
     descriptorWrites[0].descriptorType = VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER;
-    descriptorWrites[0].descriptorCount = static_cast<uint32_t>(imageInfos.size());
-    descriptorWrites[0].pImageInfo = imageInfos.data();
+    descriptorWrites[0].descriptorCount = 1;
+    descriptorWrites[0].pImageInfo = &imageInfos;
     
 
     VkPhysicalDeviceProperties properties{};
@@ -838,7 +830,7 @@ void BasicRender::recordCommandBuffer(VkCommandBuffer commandBuffer, uint32_t im
     vkCmdDrawIndexed(
         commandBuffer,
         static_cast<uint32_t>(map.indices.size()), // index count
-        3,                             // number of objects
+        6,                             // number of objects
         0,
         0,
         0
@@ -1018,7 +1010,7 @@ void BasicRender::createDepthResource()
 
     vkBindImageMemory(device, depthImage, depthImageMemory, 0); // end of crate image
 
-    depthImageView = createImageView(depthImage, depthFormat, VK_IMAGE_ASPECT_DEPTH_BIT);
+    depthImageView = createImageView(depthImage, depthFormat, VK_IMAGE_ASPECT_DEPTH_BIT, VK_IMAGE_VIEW_TYPE_2D, 1);
 
     //swapChainImageViews.resize(swapChainImages.size());
 
@@ -1057,80 +1049,88 @@ bool BasicRender::hasStencilComponent(VkFormat format) {
 void BasicRender::createTextureImage(const std::vector<std::string>& textureFiles)
 { //TODO FIX THIS PROCESSES
 
-    textureImage.resize(textureFiles.size());
-    textureImageMemory.resize(textureFiles.size());
+    std::vector<stbi_uc*> allPixels;
+    VkDeviceSize textureSize = 0;
+    std::vector<VkDeviceSize> layerSize;
+    int width, height, channels;
+
 
     for (int i = 0; i < textureFiles.size(); i++) {
-        int width, height, channels;
+        
         //stbi_uc* pixels = stbi_load("textures/8k_earth_daymap.jpg", &width, &height, &channels, STBI_rgb_alpha);
         stbi_uc* pixels = stbi_load(textureFiles[i].c_str(), &width, &height, &channels, STBI_rgb_alpha);
-        VkDeviceSize textureSize = width * height * 4;
+        textureSize += width * height * 4;
 
         if (!pixels) {
             throw::std::runtime_error("failed to load image texture");
         }
-        VkBuffer stagingBuffer;
-        VkDeviceMemory stagingBufferMemory;
+        
 
-        createBuffer(stagingBuffer, textureSize, VK_BUFFER_USAGE_TRANSFER_DST_BIT | VK_BUFFER_USAGE_UNIFORM_TEXEL_BUFFER_BIT | VK_BUFFER_USAGE_STORAGE_TEXEL_BUFFER_BIT, stagingBufferMemory, VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT | VK_MEMORY_PROPERTY_HOST_COHERENT_BIT);
-        vkBindBufferMemory(device, stagingBuffer, stagingBufferMemory, 0);
-
-        void* data;
-        vkMapMemory(device, stagingBufferMemory, 0, textureSize, 0, &data);
-        memcpy(data, pixels, static_cast<size_t>(textureSize));
-        vkUnmapMemory(device, stagingBufferMemory);
-        stbi_image_free(pixels);
-
-        std::cout << "this is before i create my image";
-        Utilityfunctions::createImage(physicalDevice, device, width, height, VK_FORMAT_R8G8B8A8_SRGB, VK_IMAGE_TILING_OPTIMAL, VK_BUFFER_USAGE_TRANSFER_DST_BIT | VK_BUFFER_USAGE_UNIFORM_TEXEL_BUFFER_BIT | VK_BUFFER_USAGE_STORAGE_TEXEL_BUFFER_BIT, VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT, textureImage[i], textureImageMemory[i]);
-        std::cout << "this is after";
-
-        transitionImageLayout(textureImage[i], VK_FORMAT_R8G8B8A8_SRGB, VK_IMAGE_LAYOUT_UNDEFINED, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL);
-        copyBufferToImage(stagingBuffer, textureImage[i], static_cast<uint32_t>(width), static_cast<uint32_t>(height));
-        transitionImageLayout(textureImage[i], VK_FORMAT_R8G8B8A8_SRGB, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL);
-
-        GraphicsQueues queues = Utilityfunctions::findAllQueueFamilies(physicalDevice, surface);
-
-        VkCommandBuffer commandBuffer;
-        createSingleUseCommandBuffer(commandBuffer);
-        VkImageMemoryBarrier barrier{};
-        barrier.sType = VK_STRUCTURE_TYPE_IMAGE_MEMORY_BARRIER;
-        barrier.oldLayout = VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL;
-        barrier.newLayout = VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL;
-        barrier.srcQueueFamilyIndex = queues.parallelTransferQue->graphicsFamily.value();
-        barrier.dstQueueFamilyIndex = queues.graphicsQue.graphicsFamily.value();
-        barrier.image = textureImage[i];
-        barrier.subresourceRange.aspectMask = VK_IMAGE_ASPECT_COLOR_BIT;
-        barrier.subresourceRange.baseMipLevel = 0;
-        barrier.subresourceRange.levelCount = 1;
-        barrier.subresourceRange.baseArrayLayer = 0;
-        barrier.subresourceRange.layerCount = 1;
-        barrier.srcAccessMask = VK_ACCESS_TRANSFER_WRITE_BIT;
-        barrier.dstAccessMask = VK_ACCESS_SHADER_READ_BIT;
-
-        vkCmdPipelineBarrier(
-            commandBuffer,
-            VK_PIPELINE_STAGE_TRANSFER_BIT, VK_PIPELINE_STAGE_FRAGMENT_SHADER_BIT,
-            0,
-            0, nullptr,
-            0, nullptr,
-            1, &barrier
-        );
-        //transferImageFunctrion
-        awaitSingleUseCommandBuffer(commandBuffer);
-    
+        allPixels.push_back(pixels);
+        layerSize.push_back(width * height * 4);
     }
+    
+    VkBuffer stagingBuffer;
+    VkDeviceMemory stagingBufferMemory;
 
-
-
+    createBuffer(stagingBuffer, textureSize, VK_BUFFER_USAGE_TRANSFER_DST_BIT | VK_BUFFER_USAGE_UNIFORM_TEXEL_BUFFER_BIT | VK_BUFFER_USAGE_STORAGE_TEXEL_BUFFER_BIT, stagingBufferMemory, VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT | VK_MEMORY_PROPERTY_HOST_COHERENT_BIT);
+    vkBindBufferMemory(device, stagingBuffer, stagingBufferMemory, 0);
 
     
+    void* data;
+    vkMapMemory(device, stagingBufferMemory, 0, textureSize, 0, &data);
+    size_t offset = 0;
+    
 
+    for (int i = 0; i < textureFiles.size(); i++) {
+        memcpy((char *)data + (offset), allPixels[i], static_cast<size_t>(layerSize[i]));
+        stbi_image_free(allPixels[i]);
+        offset += static_cast<size_t>(layerSize[i]);
+        std::cout << "\n i have completed?";
+    }
+    
+        
+    vkUnmapMemory(device, stagingBufferMemory);
+        
+    Utilityfunctions::createImage(physicalDevice, device, width, height, VK_FORMAT_R8G8B8A8_SRGB, VK_IMAGE_TILING_OPTIMAL, VK_BUFFER_USAGE_TRANSFER_DST_BIT | VK_BUFFER_USAGE_UNIFORM_TEXEL_BUFFER_BIT | VK_BUFFER_USAGE_STORAGE_TEXEL_BUFFER_BIT, VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT, textureImage, textureImageMemory, textureFiles.size());
+    std::cout << "this is after";
 
+    transitionImageLayout(textureImage, VK_FORMAT_R8G8B8A8_SRGB, VK_IMAGE_LAYOUT_UNDEFINED, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, textureFiles.size());
+    copyBufferToImage(stagingBuffer, textureImage, static_cast<uint32_t>(width), static_cast<uint32_t>(height), textureFiles.size());
+    transitionImageLayout(textureImage, VK_FORMAT_R8G8B8A8_SRGB, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL, textureFiles.size());
 
+    GraphicsQueues queues = Utilityfunctions::findAllQueueFamilies(physicalDevice, surface);
+
+    VkCommandBuffer commandBuffer;
+    createSingleUseCommandBuffer(commandBuffer);
+    VkImageMemoryBarrier barrier{};
+    barrier.sType = VK_STRUCTURE_TYPE_IMAGE_MEMORY_BARRIER;
+    barrier.oldLayout = VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL;
+    barrier.newLayout = VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL;
+    barrier.srcQueueFamilyIndex = queues.parallelTransferQue->graphicsFamily.value();
+    barrier.dstQueueFamilyIndex = queues.graphicsQue.graphicsFamily.value();
+    barrier.image = textureImage;
+    barrier.subresourceRange.aspectMask = VK_IMAGE_ASPECT_COLOR_BIT;
+    barrier.subresourceRange.baseMipLevel = 0;
+    barrier.subresourceRange.levelCount = 1;
+    barrier.subresourceRange.baseArrayLayer = 0;
+    barrier.subresourceRange.layerCount = 1;
+    barrier.srcAccessMask = VK_ACCESS_TRANSFER_WRITE_BIT;
+    barrier.dstAccessMask = VK_ACCESS_SHADER_READ_BIT;
+
+    vkCmdPipelineBarrier(
+        commandBuffer,
+        VK_PIPELINE_STAGE_TRANSFER_BIT, VK_PIPELINE_STAGE_FRAGMENT_SHADER_BIT,
+        0,
+        0, nullptr,
+        0, nullptr,
+        1, &barrier
+    );
+        //transferImageFunctrion
+    awaitSingleUseCommandBuffer(commandBuffer);
 }
 
-void BasicRender::transitionImageLayout(VkImage image, VkFormat format, VkImageLayout oldLayout, VkImageLayout newLayout) {
+void BasicRender::transitionImageLayout(VkImage image, VkFormat format, VkImageLayout oldLayout, VkImageLayout newLayout, uint32_t layerCount) {
     VkCommandBuffer commandBuffer;
     
     createSingleUseCommandBuffer(commandBuffer);
@@ -1146,7 +1146,7 @@ void BasicRender::transitionImageLayout(VkImage image, VkFormat format, VkImageL
     barrier.subresourceRange.baseMipLevel = 0;
     barrier.subresourceRange.levelCount = 1;
     barrier.subresourceRange.baseArrayLayer = 0;
-    barrier.subresourceRange.layerCount = 1;
+    barrier.subresourceRange.layerCount = layerCount;
 
     VkPipelineStageFlags sourceStage;
     VkPipelineStageFlags destinationStage;
@@ -1199,7 +1199,7 @@ void BasicRender::transitionImageLayout(VkImage image, VkFormat format, VkImageL
 
 
 
-void  BasicRender::copyBufferToImage(VkBuffer buffer, VkImage image, uint32_t width, uint32_t height) {
+void  BasicRender::copyBufferToImage(VkBuffer buffer, VkImage image, uint32_t width, uint32_t height, uint32_t layerCount) {
     VkCommandBuffer commandBuffer;
     createSingleUseCommandBuffer(commandBuffer);
 
@@ -1210,7 +1210,7 @@ void  BasicRender::copyBufferToImage(VkBuffer buffer, VkImage image, uint32_t wi
     region.imageSubresource.aspectMask = VK_IMAGE_ASPECT_COLOR_BIT;
     region.imageSubresource.mipLevel = 0;
     region.imageSubresource.baseArrayLayer = 0;
-    region.imageSubresource.layerCount = 1;
+    region.imageSubresource.layerCount = layerCount;
     region.imageOffset = { 0, 0, 0 };
     region.imageExtent = {
         width,
@@ -1223,47 +1223,39 @@ void  BasicRender::copyBufferToImage(VkBuffer buffer, VkImage image, uint32_t wi
     awaitSingleUseCommandBuffer(commandBuffer);
 }
 
-void BasicRender::createTextureImageView() {
-    textureImageView.resize(textureImage.size());
-    for (int i = 0; i < textureImage.size(); i++) {
-        textureImageView[i] = createImageView(textureImage[i], VK_FORMAT_R8G8B8A8_SRGB, VK_IMAGE_ASPECT_COLOR_BIT);
-    }
+void BasicRender::createTextureImageView(uint32_t layers) {
+    textureImageView = createImageView(textureImage, VK_FORMAT_R8G8B8A8_SRGB, VK_IMAGE_ASPECT_COLOR_BIT, VK_IMAGE_VIEW_TYPE_2D_ARRAY, layers);
 }
 
 void BasicRender::createTextureSampler()
 {
 
-    size_t textureCount = textureImage.size(); // automatically match number of loaded textures
-    textureSampler.resize(textureCount);
-
     VkPhysicalDeviceProperties properties{};
     vkGetPhysicalDeviceProperties(physicalDevice, &properties);
 
-    for (size_t i = 0; i < textureCount; ++i)
-    {
-        VkSamplerCreateInfo samplerInfo{};
-        samplerInfo.sType = VK_STRUCTURE_TYPE_SAMPLER_CREATE_INFO;
-        samplerInfo.magFilter = VK_FILTER_LINEAR;
-        samplerInfo.minFilter = VK_FILTER_LINEAR;
-        samplerInfo.addressModeU = VK_SAMPLER_ADDRESS_MODE_REPEAT;
-        samplerInfo.addressModeV = VK_SAMPLER_ADDRESS_MODE_REPEAT;
-        samplerInfo.addressModeW = VK_SAMPLER_ADDRESS_MODE_REPEAT;
-        samplerInfo.anisotropyEnable = VK_TRUE;
-        samplerInfo.maxAnisotropy = properties.limits.maxSamplerAnisotropy;
-        samplerInfo.borderColor = VK_BORDER_COLOR_INT_OPAQUE_BLACK;
-        samplerInfo.unnormalizedCoordinates = VK_FALSE;
-        samplerInfo.compareEnable = VK_FALSE;
-        samplerInfo.compareOp = VK_COMPARE_OP_ALWAYS;
-        samplerInfo.mipmapMode = VK_SAMPLER_MIPMAP_MODE_LINEAR;
-        samplerInfo.mipLodBias = 0.0f;
-        samplerInfo.minLod = 0.0f;
-        samplerInfo.maxLod = 0.0f;
+    VkSamplerCreateInfo samplerInfo{};
+    samplerInfo.sType = VK_STRUCTURE_TYPE_SAMPLER_CREATE_INFO;
+    samplerInfo.magFilter = VK_FILTER_LINEAR;
+    samplerInfo.minFilter = VK_FILTER_LINEAR;
+    samplerInfo.addressModeU = VK_SAMPLER_ADDRESS_MODE_REPEAT;
+    samplerInfo.addressModeV = VK_SAMPLER_ADDRESS_MODE_REPEAT;
+    samplerInfo.addressModeW = VK_SAMPLER_ADDRESS_MODE_REPEAT;
+    samplerInfo.anisotropyEnable = VK_TRUE;
+    samplerInfo.maxAnisotropy = properties.limits.maxSamplerAnisotropy;
+    samplerInfo.borderColor = VK_BORDER_COLOR_INT_OPAQUE_BLACK;
+    samplerInfo.unnormalizedCoordinates = VK_FALSE;
+    samplerInfo.compareEnable = VK_FALSE;
+    samplerInfo.compareOp = VK_COMPARE_OP_ALWAYS;
+    samplerInfo.mipmapMode = VK_SAMPLER_MIPMAP_MODE_LINEAR;
+    samplerInfo.mipLodBias = 0.0f;
+    samplerInfo.minLod = 0.0f;
+    samplerInfo.maxLod = 0.0f;
 
-        if (vkCreateSampler(device, &samplerInfo, nullptr, &textureSampler[i]) != VK_SUCCESS)
-        {
-            throw std::runtime_error("failed to create texture sampler!");
-        }
+    if (vkCreateSampler(device, &samplerInfo, nullptr, &textureSampler) != VK_SUCCESS)
+    {
+        throw std::runtime_error("failed to create texture sampler!");
     }
+    
 }
 
 void BasicRender::createDescriptorSetLayout() {
@@ -1294,17 +1286,18 @@ void BasicRender::createDescriptorSetLayout() {
     }
 }
 
-VkImageView BasicRender::createImageView(VkImage image, VkFormat format, VkImageAspectFlags aspectFlags) {
+VkImageView BasicRender::createImageView(VkImage image, VkFormat format, VkImageAspectFlags aspectFlags, VkImageViewType viewType, uint32_t layerCount) {
+    //VK_IMAGE_VIEW_TYPE_2D
     VkImageViewCreateInfo viewInfo{};
     viewInfo.sType = VK_STRUCTURE_TYPE_IMAGE_VIEW_CREATE_INFO;
     viewInfo.image = image;
-    viewInfo.viewType = VK_IMAGE_VIEW_TYPE_2D;
+    viewInfo.viewType = viewType;
     viewInfo.format = format;
     viewInfo.subresourceRange.aspectMask = aspectFlags;
     viewInfo.subresourceRange.baseMipLevel = 0;
     viewInfo.subresourceRange.levelCount = 1;
     viewInfo.subresourceRange.baseArrayLayer = 0;
-    viewInfo.subresourceRange.layerCount = 1;
+    viewInfo.subresourceRange.layerCount = layerCount;
 
     VkImageView imageView;
     if (vkCreateImageView(device, &viewInfo, nullptr, &imageView) != VK_SUCCESS) {

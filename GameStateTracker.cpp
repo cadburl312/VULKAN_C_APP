@@ -4,9 +4,10 @@
 #define GLM_FORCE_DEPTH_ZERO_TO_ONE
 #include <glm/gtc/matrix_transform.hpp>  
 #include <cmath>
-
+#define MY_CONSTANT 5.080147329916684e-06
 
 void cursorPositionCallback(GLFWwindow* window, double xpos, double ypos);
+void scrollCallback(GLFWwindow* window, double xoffset, double yoffset);
 
 
 void GameStateTracker::initialiseObject()
@@ -18,6 +19,7 @@ void GameStateTracker::initialiseObject()
 	controls.setWindow(window);
 	glfwSetWindowUserPointer(window, &controls);
 	glfwSetCursorPosCallback(window, cursorPositionCallback);
+	glfwSetScrollCallback(window, scrollCallback);
 	GalaxyParser parser;
 	parser.parseFile("solarSystemMap.csv", true);
 	registry = parser.transferRegistry();
@@ -35,12 +37,12 @@ void GameStateTracker::setCameraPositionAroundSpaceObject(std::string spaceObjec
 {
 	SpaceObject* objectToTrack = registry->registryQuerySpaceObject(spaceObject);
 	std::array<double, 3> objectPos = { objectToTrack->getX(),objectToTrack->getY(),objectToTrack->getZ()};
-	camera.setCameraFocusPoint(objectPos);
-	camera.setCameraFocusPoint({ objectToTrack->getX(),objectToTrack->getY(),objectToTrack->getZ() });
-	camera.setCameraPosition({objectToTrack->getX(),objectToTrack->getY(),objectToTrack->getZ() - 0.000242407 });
+
+	camera.setCameraFocusPoint({ 1000,1000,1000 });
+	camera.setCameraPosition({1000,1000,-200 });
 
 	//populate current star system
-	int planetCount = 3;
+	int planetCount = 0;
 	std::string planetSubName = "5853498713190525696P";
 	while (true) {
 		std::string planetId = planetSubName + std::to_string(planetCount);
@@ -62,14 +64,17 @@ void GameStateTracker::actionFrameUpdates(std::vector<ControlOperationStruct> fr
 	for (auto& input : frameInputs) {
 		switch(input.controlType) {
 		case ControlOperationType::CAMERA_OPERATION_DRAG:
-			std::cout << "i got to here";
-			camera.performCameraRotation(0.01, 1, input.x_vec, input.y_vec);
-			camera.printCameraPosition();
+			
+			camera.performCameraRotation(0.6, 1, input.x_vec, input.y_vec);
+			//camera.printCameraPosition();
 			break;
+		case ControlOperationType::CAMERA_OPERATION_ZOOM:
+			camera.performZoom(input.magnitude);
 		}
+		
 	}
 
-	camera.performCameraRotation(0.04, 1, 1, 1);
+	//camera.performCameraRotation(0.04, 1, 1, 1);
 }
 
 
@@ -91,6 +96,8 @@ void GameStateTracker::runMainLoop()
 		
 		glfwPollEvents();
 		actionFrameUpdates(controls.generateFrameInputQue());
+		actionFrameUpdates(controls.getMoveCamera());
+		controls.clearMoveCamera();
 		
 		render.drawFrame();
 		//calculateVirtualSpaceObjects();
@@ -104,33 +111,37 @@ void GameStateTracker::runMainLoop()
 void GameStateTracker::calculateVirtualSpaceObjects()
 {
 	virtualSpaceObjects.clear();
+	double x = 0;
+	double y = 0;
+	double z = 0;
+	SpaceObject* star = currentStarSystem[currentStarSystem.size() - 1];
+
 
 	for (int i = 0; i < currentStarSystem.size(); i++) {
 		SpaceObject* obj = currentStarSystem[i];
-		int scalingFactor = 1; // add zooming scaling factor logic
-		glm::vec3 distance = glm::vec3(obj->getX() - camera.getPosition()[0],
-			obj->getY() - camera.getPosition()[1],
-			obj->getZ() - camera.getPosition()[2]);
 		double radius = 0;
 		
 		if (obj->getIsStar()) {
 			
-			radius = obj->getRadius() * SOLAR_RADIUS_TO_PARSEC;
-			if (atan(radius / glm::length(distance)) >= 0.0872665) {
-				radius = glm::length(distance) * tan(0.0872665);
-			}
+			radius = 700 * obj->getRadius();
+			x = 1000;
+			y = 1000;
+			z = 1000;
 		}
 		else {
-			double targetRadians = 0.0872665 / 2.0;
-			targetRadians *=  ((obj->getRadius() / 26.0) + 0.5);
-			radius = obj->getRadius() * EARTH_RADIUS_TO_PARSEC;
-			
-			
-			if (atan(radius / glm::length(distance)) >= targetRadians) {
-				radius = glm::length(distance) * tan(targetRadians);
+			radius = obj->getRadius() * 40;
+			x = 1000 + (obj->getX() - star->getX()) * ((1000 / 5) / MY_CONSTANT);
+			y = 1000 + (obj->getY() - star->getY()) * ((1000 / 5) / MY_CONSTANT);
+			z = 1000 + (obj->getZ() - star->getZ()) * ((1000 / 5) / MY_CONSTANT);
+			if (x > 1000) {
+				x = 100;
+				y = 1000;
+				z = 100;
 			}
+			
 		}
-		VirtualSpaceObject virtualPlanet(obj->getX(), obj->getY(), obj->getZ(), radius, obj->getTemp(), i);
+		VirtualSpaceObject virtualPlanet(x, y, z, radius, obj->getTemp(), i);
+		virtualPlanet.debugPrint();
 		virtualSpaceObjects.push_back(virtualPlanet);
 	    
 
@@ -146,17 +157,18 @@ void GameStateTracker::calculateVirtualSpaceObjects()
 		//	virtualPlanet.debugPrint();
 		//}
 	}
+	//exit(1);
 	
 }
 
 void GameStateTracker::buildUniformBuffers()
 {
-	double fov = 0.585398;               // 45° vertical FOV
+	double fov = 1.61986;               // 45° vertical FOV
 	double aspect = double(800) / double(600);          // viewport aspect ratio
 	//double near = 0.1;  // normal world units
 	//double far = 100.0; // normal world units
-	double near = 0.00001f;//0.2f * 0.000242407f;             // just in front of camera
-	double far = 0.1f; //20.0f * 0.000242407f;            // far enough to see all objects
+	double near = 10;//0.2f * 0.000242407f;             // just in front of camera
+	double far = 4000; //20.0f * 0.000242407f;            // far enough to see all objects
 	
 	glm::mat4 proj = glm::perspective(fov, aspect, near, far);
 	proj[1][1] *= -1;
@@ -184,9 +196,9 @@ void GameStateTracker::buildUniformBuffers()
 	//ubo.view = glm::mat4(1.0f);
 
 	for (int i = 0; i < virtualSpaceObjects.size(); i++) {
-		float radiusMag = 5000.0f;
+		float radiusMag = 1;
 		if (virtualSpaceObjects[i].getTemp() > 0) {
-			radiusMag = 5000.0f;
+			radiusMag = 1;
 		}
 		glm::vec3 position(virtualSpaceObjects[i].getX(), virtualSpaceObjects[i].getY(), virtualSpaceObjects[i].getZ());
 		double radius = virtualSpaceObjects[i].getRadius();
@@ -222,4 +234,18 @@ void cursorPositionCallback(GLFWwindow* window, double xpos, double ypos)
 	ControlHandler* controls = (ControlHandler*) glfwGetWindowUserPointer(window);
 	//controls.cursorPositionCallback(xpos, ypos);
 	controls->updateMousePosition(xpos, ypos);
+}
+
+void scrollCallback(GLFWwindow* window, double xoffset, double yoffset)
+{
+	// yoffset > 0 → scroll up (forward)
+	// yoffset < 0 → scroll down (backward)
+	ControlHandler* controls = (ControlHandler*)glfwGetWindowUserPointer(window);
+
+	if (yoffset > 0) {
+		controls->cameraScrollWheel(true);
+	}
+	else if (yoffset < 0) {
+		controls->cameraScrollWheel(false);
+	}
 }

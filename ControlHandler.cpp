@@ -7,7 +7,7 @@ void ControlHandler::setWindow(GLFWwindow* window)
 
 std::vector<ControlOperationStruct> ControlHandler::generateFrameInputQue()
 {
-		std::vector<ControlOperationStruct> array;
+	std::vector<ControlOperationStruct> array;
 
 	if (glfwGetKey(window, GLFW_KEY_W) == GLFW_PRESS)
 	{
@@ -17,10 +17,10 @@ std::vector<ControlOperationStruct> ControlHandler::generateFrameInputQue()
 	if (glfwGetMouseButton(window, GLFW_MOUSE_BUTTON_LEFT) == GLFW_PRESS)
 	{
 		listenToMouse = true;
-		ControlOperationStruct op = { ControlOperationType::CAMERA_OPERATION_DRAG, 1.0, dragVector_x, dragVector_y, 0.0 };
+		//ControlOperationStruct op = { ControlOperationType::CAMERA_OPERATION_DRAG, 1.0, dragVector_x, dragVector_y, 0.0 };
 		//std::cout << "x drag was: " << dragVector_x << "\n";
 		//std::cout << "y drag was: " << dragVector_y << "\n";
-		array.push_back(op);
+		//array.push_back(op);
 		//std::cout << "mouse is being dragged";
 	}
 	if (glfwGetMouseButton(window, GLFW_MOUSE_BUTTON_LEFT) == GLFW_RELEASE)
@@ -35,13 +35,30 @@ std::vector<ControlOperationStruct> ControlHandler::generateFrameInputQue()
 
 void ControlHandler::updateMousePosition(double x, double y)
 {
+	moveCamera.clear();
+
 	if (listenToMouse) {
-		dragVector_x = x - mouse_x;
-		dragVector_y = y - mouse_y;
+		dragVector_x = fmod(x - mouse_x, 5);
+		dragVector_y = fmod(y - mouse_y, 5);
 		mouse_x = x;
 		mouse_y = y;
-		//std::cout << "\nupdating mouse position " << x << " " << y;
+		std::cout << "\nupdating mouse position " << x << " " << y;
+		ControlOperationStruct op = { ControlOperationType::CAMERA_OPERATION_DRAG, 1.0, dragVector_x, dragVector_y, 0.0 };
+		moveCamera.push_back(op);
 	}
+}
+
+void ControlHandler::cameraScrollWheel(bool forward)
+{
+	double scale = 0;
+	if (forward) {
+		scale = 60;
+	}
+	else {
+		scale = -60;
+	}
+	ControlOperationStruct op = { ControlOperationType::CAMERA_OPERATION_ZOOM, scale,0,0,0 };
+	moveCamera.push_back(op);
 }
 
 std::array<double, 2> ControlHandler::getDragVector()
@@ -53,6 +70,18 @@ bool ControlHandler::getListenToDrag()
 {
 	return listenToMouse;
 }
+
+std::vector<ControlOperationStruct> ControlHandler::getMoveCamera()
+{
+	return moveCamera;
+}
+
+void ControlHandler::clearMoveCamera()
+{
+	moveCamera.clear();
+}
+
+
 
 
 

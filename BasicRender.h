@@ -47,9 +47,9 @@ public:
     VkFormat findDepthFormat();
     bool hasStencilComponent(VkFormat format); //TODO re factor 
     void createTextureImage(const std::vector<std::string>& textureFiles);
-    void transitionImageLayout(VkImage image, VkFormat format, VkImageLayout oldLayout, VkImageLayout newLayout);
-    void copyBufferToImage(VkBuffer buffer, VkImage image, uint32_t width, uint32_t height);
-    void createTextureImageView();
+    void transitionImageLayout(VkImage image, VkFormat format, VkImageLayout oldLayout, VkImageLayout newLayout, uint32_t layerCount);
+    void copyBufferToImage(VkBuffer buffer, VkImage image, uint32_t width, uint32_t height, uint32_t layerCount);
+    void createTextureImageView(uint32_t layers);
     void createTextureSampler();
     void createDescriptorSetLayout();
     void createDescriptorSets();
@@ -58,6 +58,7 @@ public:
     void awaitSingleUseCommandBuffer(VkCommandBuffer& commandBuffer);
     void updateUniformBuffer(UniformBufferObject& uniformBufferObject);
     void createSingleUseCommandBuffer(VkCommandBuffer& commandBuffer);
+    //void initialiseImage(VkDevice device, VkImageCreateInfo& imageInfo, VkImage& image, VkPhysicalDevice physicalDevice, VkMemoryPropertyFlags properties, VkDeviceMemory& imageMemory);
     
 
     
@@ -85,12 +86,13 @@ private:
     VkImage depthImage;
     VkDeviceMemory depthImageMemory;
     VkImageView depthImageView;
-    VkImageView createImageView(VkImage image, VkFormat format, VkImageAspectFlags aspectFlags);
-    std::vector <VkImage> textureImage;
-    std::vector <VkDeviceMemory> textureImageMemory;
-    std::vector <VkImageView> textureImageView;
-    std::vector <VkSampler> textureSampler;
+    VkImageView createImageView(VkImage image, VkFormat format, VkImageAspectFlags aspectFlags, VkImageViewType viewType, uint32_t layerCount);
+    VkImage textureImage;
+    VkDeviceMemory textureImageMemory;
+    VkImageView textureImageView;
+    VkSampler textureSampler;
     VkDescriptorSetLayout descriptorSetLayout;
+    
     VkDescriptorPool descriptorPool;
     VkDescriptorSet descriptorSet;
     VkBuffer uniformBuffers;

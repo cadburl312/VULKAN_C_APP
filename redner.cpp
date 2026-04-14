@@ -125,9 +125,13 @@ private:
         render.setSwapChain(swapChain);
         render.createCommandPool();
         render.createImageViews();
-        render.createTextureImage({ "textures/8k_earth_daymap.jpg", "textures/8k_sun.jpg","textures/8k_sun.jpg"});
-        render.createTextureImageView();
+        std::cout << "did i get to the first render call 1 \n";
+        render.createTextureImage({ "textures/8k_mercury.jpg","textures/8k_venus_surface.jpg" ,"textures/8k_earth_daymap.jpg", "textures/8k_mars.jpg", "textures/8k_neptune.jpg","textures/output.jpg"});
+        std::cout << "did i get to the first render call 2 \n";
+        render.createTextureImageView(6);
+        std::cout << "did i get to the first render call 3 \n";
         render.createTextureSampler();
+        std::cout << "did i get to the first render call 4 \n";
         render.createRenderPass();
         
         render.createDescriptorSetLayout();

@@ -36,5 +36,5 @@ void main() {
 	colour_out =  vec3(1.0,0.0,1.0);
 	normal_out = normal;
 	latLonData = latLon;
-	textureIndex = int(idx) - 1;
+	textureIndex = int(idx);
 }

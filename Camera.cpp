@@ -1,7 +1,8 @@
 #include "Camera.h"
 #include <iostream>
 #include <numbers>
-#include <cmath>
+#include "UtilityFunctions.h"
+
 
 
 void Camera::centerCameraAt(std::array<double, 3> positionVector)
@@ -124,6 +125,77 @@ void Camera::performZoom(double scalingFactor)
     this->z = result.z;
 
     this->printCameraPosition();
+}
 
+void printMat4(const glm::mat4& m) {
+    for (int row = 0; row < 4; row++) {
+        std::cout << m[0][row] << " "
+            << m[1][row] << " "
+            << m[2][row] << " "
+            << m[3][row] << "\n";
+    }
+}
+
+void Camera::performMouseClickRayCast(UniformBufferObject &ubo, std::vector<VirtualSpaceObject> &virtualSpaceObjects, int x, int y)
+{
+    //TODO get width and height not hard coded
+
+    int  WIDTH = 800;
+    int  HEIGHT = 600;
+
+
+    double xMapped = -1 + 2 * ((double)x / (double)800);
+    double yMapped = -1 + 2 * ((double)y / (double)600);
+
+    //std::cout << "x: " << x << " x mapped : " << xMapped << "\n";
+    //std::cout << "y: " << y << " y mapped : " << yMapped << "\n";
+
+
+    glm::vec4 pixelSpaceCoordinate = glm::vec4(xMapped, yMapped, 0, 1);
+    glm::vec4 homogenousRayVector = glm::inverse(ubo.proj) * pixelSpaceCoordinate;
+    glm::vec3 rayVector = glm::vec3(homogenousRayVector) / homogenousRayVector.w;
+    int i = 0;
+
+    //std::cout << "Ray: ("
+    //    << rayVector.x << ", "
+    //    << rayVector.y << ", "
+    //    << rayVector.z << ")\n";
+    
+
+    for (auto& obj : virtualSpaceObjects) {
+
+        glm::vec4 debug =  ubo.proj * ubo.view* ubo.models[i] * glm::vec4(0, 0, 0, 1);
+
+
+
+        float radius;
+        //std::cout << "virtual: ("
+        //    << obj.getX() << ", "
+        //    << obj.getY() << ", "
+        //    << obj.getZ() << ")\n";
+
+        glm::vec4 homogenousSphereCenter = ubo.view * ubo.models[i] * glm::vec4(0, 0, 0, 1);
+
+
+
+        glm::vec3 center = glm::vec3(homogenousSphereCenter) / homogenousSphereCenter.w;
+
+        //std::cout << "sphere: ("
+        //    << center.x << ", "
+        //    << center.y << ", "
+        //    << center.z << ")\n";
+
+
+        if (Utilityfunctions::raySphereIntersect(glm::vec3(0, 0, 0), glm::normalize(rayVector), center, ubo.models[i][0][0], radius)) {
+            std::cout << "i acheived an intersection for object: " << i;
+        }
+        i++;
+
+
+    }
 
 }
+
+
+
+

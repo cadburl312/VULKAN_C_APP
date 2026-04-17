@@ -64,12 +64,16 @@ void GameStateTracker::actionFrameUpdates(std::vector<ControlOperationStruct> fr
 	for (auto& input : frameInputs) {
 		switch(input.controlType) {
 		case ControlOperationType::CAMERA_OPERATION_DRAG:
-			
 			camera.performCameraRotation(0.6, 1, input.x_vec, input.y_vec);
 			//camera.printCameraPosition();
 			break;
 		case ControlOperationType::CAMERA_OPERATION_ZOOM:
 			camera.performZoom(input.magnitude);
+			break;
+		
+		case ControlOperationType::MOUSE_RAY_CAST:
+			camera.performMouseClickRayCast(ubo, virtualSpaceObjects, input.x_vec, input.y_vec);
+			break;
 		}
 		
 	}
@@ -190,7 +194,7 @@ void GameStateTracker::buildUniformBuffers()
 
 	ubo.view = glm::lookAt(
 		cameraPos,
-		target,
+		glm::vec3(1000,1000,1000),
 		up
 	);
 	//ubo.view = glm::mat4(1.0f);

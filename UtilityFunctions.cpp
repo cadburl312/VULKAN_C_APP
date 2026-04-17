@@ -11,7 +11,7 @@
 #include <limits> // Necessary for std::numeric_limits
 #include <algorithm> // Necessary for std::clamp
 #include "UtilityFunctions.h"
-
+#include <cmath>
 QueueFamilyIndices Utilityfunctions::findQueueFamilies(VkPhysicalDevice device, VkSurfaceKHR surface)
 {
     GraphicsQueues queues{};
@@ -140,6 +140,43 @@ uint32_t Utilityfunctions::findMemoryTypeBetter(VkPhysicalDevice physicalDevice,
     std::cout << "i bet it is this one";
     throw std::runtime_error("failed to find suitable memory type!");
     return 0;
+}
+
+bool Utilityfunctions::raySphereIntersect(
+    const glm::vec3& origin,
+    const glm::vec3& direction, // must be normalized
+    const glm::vec3& center,
+    float radius,
+    float& tHit // output: distance along ray
+) {
+    glm::vec3 oc = origin - center;
+
+    float a = glm::dot(direction, direction); // = 1 if normalized
+    float b = 2.0f * glm::dot(oc, direction);
+    float c = glm::dot(oc, oc) - radius * radius;
+
+    float discriminant = b * b - 4 * a * c;
+
+    if (discriminant < 0.0f)
+        return false; // no hit
+
+    float sqrtD = sqrt(discriminant);
+
+    // nearest hit
+    float t1 = (-b - sqrtD) / (2.0f * a);
+    float t2 = (-b + sqrtD) / (2.0f * a);
+
+    // we want the closest positive t
+    if (t1 > 0.0f) {
+        tHit = t1;
+        return true;
+    }
+    if (t2 > 0.0f) {
+        tHit = t2;
+        return true;
+    }
+
+    return false; // both behind camera
 }
 
 

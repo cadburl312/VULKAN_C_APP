@@ -1,6 +1,8 @@
 #pragma once
 #include <array>
 #include <glm/glm.hpp>
+#include "UniformBufferObject.h"
+#include "VirtualSpaceObject.h"
 class Camera {
 	public:
 		void centerCameraAt(std::array<double, 3> positionVector);
@@ -16,6 +18,7 @@ class Camera {
 		void performCameraRotation(double frameTime, double resolutionScaler, double changeX, double changeY);
 		void printCameraPosition();
 		void performZoom(double scalingFactor);
+		void performMouseClickRayCast(UniformBufferObject &ubo, std::vector<VirtualSpaceObject> &virtualSpaceObjects, int x, int y);
 
 	private:
 		double x;

@@ -29,6 +29,7 @@ void GameStateTracker::initialiseObject()
 
 GameStateTracker::GameStateTracker(EngineContext& context)
 	: render(context.renderer),
+	uiRender(context.uiRenderer),
 	window(context.window)
 {
 }
@@ -85,6 +86,7 @@ void GameStateTracker::actionFrameUpdates(std::vector<ControlOperationStruct> fr
 void GameStateTracker::runMainLoop()
 {
 	render.CheckInit();
+	createSyncObjects();
 	//temp add here
 
 
@@ -102,14 +104,114 @@ void GameStateTracker::runMainLoop()
 		actionFrameUpdates(controls.generateFrameInputQue());
 		actionFrameUpdates(controls.getMoveCamera());
 		controls.clearMoveCamera();
+
+		drawFrame();
 		
-		render.drawFrame();
+		//render.drawFrame();
+		
+		//uiRender.drawFrame();
+		
 		//calculateVirtualSpaceObjects();
 		buildUniformBuffers();
 		render.updateUniformBuffer(ubo);
+		
 		//Update game state, will need to be parallelised with drawFrame in future...
 
 	}
+}
+
+
+void GameStateTracker::drawFrame()
+{
+	// --- CPU sync (previous frame)
+	vkWaitForFences(device, 1, &inFlightFence, VK_TRUE, UINT64_MAX);
+	vkResetFences(device, 1, &inFlightFence);
+
+	// --- Acquire swapchain image
+	uint32_t imageIndex;
+	vkAcquireNextImageKHR(
+		device,
+		swapChain,
+		UINT64_MAX,
+		imageReadySemaphore,
+		VK_NULL_HANDLE,
+		&imageIndex
+	);
+
+	// --- Reset ONE shared command buffer
+	VkCommandBuffer cmd = uiRender.getCommandBuffer();
+	vkResetCommandBuffer(cmd, 0);
+
+	// --- Record BOTH passes into SAME command buffer
+	
+	render.recordCommandBuffer(cmd, imageIndex);   // 3D FIRST
+	uiRender.recordCommandBuffer(cmd, imageIndex);  // UI SECOND (on top)
+	
+	
+
+	// --- Submit ONE time
+	VkSubmitInfo submitInfo{};
+	submitInfo.sType = VK_STRUCTURE_TYPE_SUBMIT_INFO;
+
+	VkSemaphore waitSemaphores[] = { imageReadySemaphore };
+	VkPipelineStageFlags waitStages[] = { VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT };
+
+	submitInfo.waitSemaphoreCount = 1;
+	submitInfo.pWaitSemaphores = waitSemaphores;
+	submitInfo.pWaitDstStageMask = waitStages;
+
+	submitInfo.commandBufferCount = 1;
+	submitInfo.pCommandBuffers = &cmd;
+
+	VkSemaphore signalSemaphores[] = { RenderFinishedSemaphore };
+	submitInfo.signalSemaphoreCount = 1;
+	submitInfo.pSignalSemaphores = signalSemaphores;
+
+	// --- Submit
+	VkResult result = vkQueueSubmit(graphicsQueue, 1, &submitInfo, inFlightFence);
+	if (result != VK_SUCCESS) {
+
+		throw std::runtime_error("failed to submit draw command buffer!");
+	}
+
+	// --- Present ONCE
+	VkPresentInfoKHR presentInfo{};
+	presentInfo.sType = VK_STRUCTURE_TYPE_PRESENT_INFO_KHR;
+
+	presentInfo.waitSemaphoreCount = 1;
+	presentInfo.pWaitSemaphores = signalSemaphores;
+
+	VkSwapchainKHR swapChains[] = { swapChain };
+	presentInfo.swapchainCount = 1;
+	presentInfo.pSwapchains = swapChains;
+	presentInfo.pImageIndices = &imageIndex;
+
+	vkQueuePresentKHR(presentQueue, &presentInfo);
+}
+
+void GameStateTracker::createSyncObjects()
+{
+	VkSemaphoreCreateInfo semaphoreInfo{};
+	semaphoreInfo.sType = VK_STRUCTURE_TYPE_SEMAPHORE_CREATE_INFO;
+
+	VkFenceCreateInfo fenceInfo{};
+	fenceInfo.sType = VK_STRUCTURE_TYPE_FENCE_CREATE_INFO;
+	fenceInfo.flags = VK_FENCE_CREATE_SIGNALED_BIT;
+
+	if (vkCreateSemaphore(device, &semaphoreInfo, nullptr, &imageReadySemaphore) != VK_SUCCESS) {
+		throw std::runtime_error("failed to create semaphore");
+	}
+	if (vkCreateSemaphore(device, &semaphoreInfo, nullptr, &RenderFinishedSemaphore) != VK_SUCCESS) {
+		throw std::runtime_error("failed to create semaphore");
+	}
+	if (vkCreateFence(device, &fenceInfo, nullptr, &inFlightFence) != VK_SUCCESS) {
+		throw std::runtime_error("failed to create semaphore");
+	}
+}
+
+void GameStateTracker::setGraphicsQueue(VkQueue graphicsQueue)
+{
+	this->graphicsQueue = graphicsQueue;
 }
 
 void GameStateTracker::calculateVirtualSpaceObjects()
@@ -228,6 +330,18 @@ void GameStateTracker::buildUniformBuffers()
 
 	//printUniformBufferObject(ubo, virtualSpaceObjects.size());
 	//exit(1);
+}
+void GameStateTracker::setDevice(VkDevice device)
+{
+	this->device = device;
+}
+void GameStateTracker::setSwapChain(VkSwapchainKHR swapChain)
+{
+	this->swapChain = swapChain;
+}
+void GameStateTracker::setPresentQueue(VkQueue presentQueue)
+{
+	this->presentQueue = presentQueue;
 }
 //ubo.models[i] = glm::translate(glm::mat4(1.0f), position)
 //* glm::scale(glm::mat4(1.0f), glm::vec3(radius));

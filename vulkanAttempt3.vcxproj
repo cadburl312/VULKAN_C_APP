@@ -105,7 +105,7 @@
       <PreprocessorDefinitions>_DEBUG;_CONSOLE;%(PreprocessorDefinitions)</PreprocessorDefinitions>
       <ConformanceMode>true</ConformanceMode>
       <LanguageStandard>stdcpp17</LanguageStandard>
-      <AdditionalIncludeDirectories>C:\Users\dave\source\repos\vulkanAttempt3\vulkanAttempt3\Libraries\GLFW\include;C:\Users\dave\source\repos\vulkanAttempt3\vulkanAttempt3\Libraries\glm\glm;C:\vulkanSDK\;C:\VulkanSDK\1.4.341.1\Include</AdditionalIncludeDirectories>
+      <AdditionalIncludeDirectories>C:\Users\dave\source\repos\vulkanAttempt3\vulkanAttempt3\Libraries\GLFW\include;C:\Users\dave\source\repos\vulkanAttempt3\vulkanAttempt3\Libraries\glm\glm;C:\vulkanSDK\;C:\VulkanSDK\1.4.341.1\Include;C:\Users\dave\source\repos\vulkanAttempt3\vulkanAttempt3\Libraries\stb_lib</AdditionalIncludeDirectories>
     </ClCompile>
     <Link>
       <SubSystem>Console</SubSystem>
@@ -123,7 +123,7 @@
       <PreprocessorDefinitions>NDEBUG;_CONSOLE;%(PreprocessorDefinitions)</PreprocessorDefinitions>
       <ConformanceMode>true</ConformanceMode>
       <LanguageStandard>stdcpp17</LanguageStandard>
-      <AdditionalIncludeDirectories>C:\Users\dave\source\repos\vulkanAttempt3\vulkanAttempt3\Libraries\GLFW\include;C:\Users\dave\source\repos\vulkanAttempt3\vulkanAttempt3\Libraries\glm\glm;C:\vulkanSDK\;C:\VulkanSDK\1.4.341.1\Include</AdditionalIncludeDirectories>
+      <AdditionalIncludeDirectories>C:\Users\dave\source\repos\vulkanAttempt3\vulkanAttempt3\Libraries\GLFW\include;C:\Users\dave\source\repos\vulkanAttempt3\vulkanAttempt3\Libraries\glm\glm;C:\vulkanSDK\;C:\VulkanSDK\1.4.341.1\Include;C:\Users\dave\source\repos\vulkanAttempt3\vulkanAttempt3\Libraries\stb_lib</AdditionalIncludeDirectories>
     </ClCompile>
     <Link>
       <SubSystem>Console</SubSystem>
@@ -136,11 +136,14 @@
     <ClCompile Include="BasicRender.cpp" />
     <ClCompile Include="Camera.cpp" />
     <ClCompile Include="ControlHandler.cpp" />
+    <ClCompile Include="FontGenerator.cpp" />
     <ClCompile Include="GalaxyParser.cpp" />
     <ClCompile Include="GameStateTracker.cpp" />
+    <ClCompile Include="pipelineUtilities.cpp" />
     <ClCompile Include="SpaceObject.cpp" />
     <ClCompile Include="SpaceRegistry.cpp" />
     <ClCompile Include="SphereMesh.cpp" />
+    <ClCompile Include="UIRender.cpp" />
     <ClCompile Include="UniformBufferObject.h" />
     <ClCompile Include="UtilityFunctions.cpp">
       <AdditionalIncludeDirectories Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">C:\Users\dave\source\repos\vulkanAttempt3\vulkanAttempt3\Libraries\stb_lib;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
@@ -157,14 +160,20 @@
     <ClInclude Include="ControlOpperationStruct.h" />
     <ClInclude Include="ControlOpperationTypes.h" />
     <ClInclude Include="EngineContext.h" />
+    <ClInclude Include="FontAtlas.h" />
+    <ClInclude Include="FontGenerator.h" />
     <ClInclude Include="GalaxyParser.h" />
     <ClInclude Include="GameStateTracker.h" />
+    <ClInclude Include="Libraries\stb_lib\stb_image_write.h" />
+    <ClInclude Include="Libraries\stb_lib\stb_truetype.h" />
+    <ClInclude Include="pipelineUtilities.h" />
     <ClInclude Include="QueueFamilyIndices.h" />
     <ClInclude Include="RenderSpaceObject.h" />
     <ClInclude Include="SpaceObject.h" />
     <ClInclude Include="SpaceRegistry.h" />
     <ClInclude Include="SphereMesh.h" />
     <ClInclude Include="stb_image.h" />
+    <ClInclude Include="UIRender.h" />
     <ClInclude Include="UtilityFunctions.h" />
     <ClInclude Include="Vertex.h" />
     <ClInclude Include="VertexTriangle.h" />

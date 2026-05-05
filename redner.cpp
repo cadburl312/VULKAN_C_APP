@@ -14,6 +14,8 @@
 #include "QueueFamilyIndices.h"
 #include "utilityFunctions.h"
 #include "GameStateTracker.h"
+#include "UIRender.h"
+#include "FontGenerator.h"
 
 const uint32_t WIDTH = 800;
 const uint32_t HEIGHT = 600;
@@ -83,6 +85,7 @@ private:
     VkFormat imageFormat;
     VkExtent2D extent;
     BasicRender render; 
+    UIRender uiRender;
     std::unique_ptr<GameStateTracker> gameState;
 
 
@@ -100,6 +103,7 @@ private:
     }
 
     void initVulkan() {
+
         createInstance();
         setupDebugMessenger();
         createSurface();
@@ -107,6 +111,7 @@ private:
         createLogicalDevice();
         createSwapChain();
         prepareRender();
+        prepareUIRender();
         //createSyncObjects();
     }
 
@@ -146,6 +151,36 @@ private:
         render.createIndexBuffer();
         render.createCommandBuffer(); 
         render.createSyncObjects();
+    }
+
+    void prepareUIRender() {
+        uiRender.setDevice(device);
+        uiRender.setFormat(imageFormat);
+        uiRender.setSwapChainImages(render.getSwapChainImageViews());
+        //render.setSwapChainImageViews(sw)
+        uiRender.setSurface(surface);
+        uiRender.setPhysicalDevice(physicalDevice);
+        uiRender.setExtent(extent);
+        uiRender.setPresentQueue(presentQueue);
+        uiRender.setGraphicsQueue(graphicsQueue);
+        uiRender.setTranferQueue(transferQue);
+        uiRender.setSwapChain(swapChain);
+        uiRender.createCommandPool();
+
+        uiRender.createTextTextureImage();
+        uiRender.createTextureImageView(1);
+        uiRender.createTextureSampler();
+ 
+        uiRender.createRenderPass();
+        uiRender.createDescriptorSetLayout();
+        uiRender.createDescriptorSets();
+
+        uiRender.createGraphicsPipeline();
+
+        uiRender.createFrameBuffers();
+        
+        uiRender.createCommandBuffer();
+        uiRender.createSyncObjects();
     }
 
     void createSwapChain() {
@@ -202,8 +237,13 @@ private:
     }
 
     void mainLoop() {
-        EngineContext context{ render, window };
+        EngineContext context{ render, uiRender,window };
         gameState = std::make_unique<GameStateTracker>(context);
+        gameState->setDevice(device);
+        gameState->setSwapChain(swapChain);
+        gameState->setPresentQueue(presentQueue);
+        gameState->setGraphicsQueue(graphicsQueue);
+
         gameState->initialiseObject();
         gameState->runMainLoop();
         render.CheckInit();

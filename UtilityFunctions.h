@@ -34,6 +34,18 @@ public:
 		float& tHit // output: distance along ray
 	);
 
+	static void createBuffer(VkPhysicalDevice physicalDevice, VkDevice device, VkBuffer& buffer, VkDeviceSize size, VkBufferUsageFlags usage, VkDeviceMemory& memory, VkMemoryPropertyFlags properties);
+
+	static void transitionImageLayout(VkImage image, VkFormat format, VkImageLayout oldLayout, VkImageLayout newLayout, uint32_t layerCount, VkCommandPool commandPoolTranfers, VkDevice device, VkQueue transferQueue);
+
+	static void createSingleUseCommandBuffer(VkCommandBuffer& commandBuffer, VkCommandPool commandPoolTranfers, VkDevice device);
+
+	static void awaitSingleUseCommandBuffer(VkCommandBuffer& commandBuffer, VkCommandPool commandPoolTranfers, VkDevice device, VkQueue transferQueue);
+
+	static void copyBufferToImage(VkBuffer buffer, VkImage image, uint32_t width, uint32_t height, uint32_t layerCount, VkCommandPool commandPoolTranfers, VkDevice device, VkQueue transferQueue);
+
+	static VkImageView createImageView(VkDevice device, VkImage image, VkFormat format, VkImageAspectFlags aspectFlags, VkImageViewType viewType, uint32_t layerCount);
+
 private:
 
 

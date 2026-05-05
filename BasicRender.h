@@ -14,6 +14,7 @@ class BasicRender {
     
 public:
     void CheckInit();
+    VkCommandBuffer& getCommandBuffer();
     void createImageViews();
     void setSwapChainImages(std::vector<VkImage>& swapChainImages);
     void setFormat(VkFormat format);
@@ -38,7 +39,6 @@ public:
     void recordCommandBuffer(VkCommandBuffer commandBuffer, uint32_t imageIndex);
     void createSyncObjects();
     void drawFrame();
-    VkShaderModule createShaderModule(const std::vector<char>& code);
     VkVertexInputBindingDescription createDescriptionBinding();
     uint32_t findMemoryType(uint32_t typeFilter, VkMemoryPropertyFlags properties);
     void setMap();
@@ -58,6 +58,8 @@ public:
     void awaitSingleUseCommandBuffer(VkCommandBuffer& commandBuffer);
     void updateUniformBuffer(UniformBufferObject& uniformBufferObject);
     void createSingleUseCommandBuffer(VkCommandBuffer& commandBuffer);
+    const std::vector<VkImageView>& getSwapChainImageViews() const;
+
     //void initialiseImage(VkDevice device, VkImageCreateInfo& imageInfo, VkImage& image, VkPhysicalDevice physicalDevice, VkMemoryPropertyFlags properties, VkDeviceMemory& imageMemory);
     
 

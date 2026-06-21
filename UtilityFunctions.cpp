@@ -12,6 +12,7 @@
 #include <algorithm> // Necessary for std::clamp
 #include "UtilityFunctions.h"
 #include <cmath>
+#include "stb_image.h"
 QueueFamilyIndices Utilityfunctions::findQueueFamilies(VkPhysicalDevice device, VkSurfaceKHR surface)
 {
     GraphicsQueues queues{};
@@ -45,6 +46,115 @@ QueueFamilyIndices Utilityfunctions::findQueueFamilies(VkPhysicalDevice device, 
     }
 
     return indices;
+}
+
+
+//VkImageView Utilityfunctions::createImageView(DeviceParameters deviceParameters, VkImage image, VkFormat format, VkImageAspectFlags aspectFlags, VkImageViewType viewType, uint32_t layerCount) {
+//    //VK_IMAGE_VIEW_TYPE_2D
+//    VkImageViewCreateInfo viewInfo{};
+//    viewInfo.sType = VK_STRUCTURE_TYPE_IMAGE_VIEW_CREATE_INFO;
+//    viewInfo.image = image;
+//    viewInfo.viewType = viewType;
+//    viewInfo.format = format;
+//    viewInfo.subresourceRange.aspectMask = aspectFlags;
+//    viewInfo.subresourceRange.baseMipLevel = 0;
+//    viewInfo.subresourceRange.levelCount = 1;
+//    viewInfo.subresourceRange.baseArrayLayer = 0;
+//    viewInfo.subresourceRange.layerCount = layerCount;
+//
+//    VkImageView imageView;
+//    if (vkCreateImageView(deviceParameters.logicalDevice, &viewInfo, nullptr, &imageView) != VK_SUCCESS) {
+//        throw std::runtime_error("failed to create image view!");
+//    }
+//
+//    return imageView;
+//}
+
+TextureImageStore Utilityfunctions::createTextureImage(DeviceParameters deviceParameters, const std::vector<std::string>& textureFiles, TextureImageStore textureImageStore)
+{ //TODO FIX THIS PROCESSES
+
+    std::vector<stbi_uc*> allPixels;
+    VkDeviceSize textureSize = 0;
+    std::vector<VkDeviceSize> layerSize;
+    int width, height, channels;
+
+
+    for (int i = 0; i < textureFiles.size(); i++) {
+
+        //stbi_uc* pixels = stbi_load("textures/8k_earth_daymap.jpg", &width, &height, &channels, STBI_rgb_alpha);
+        stbi_uc* pixels = stbi_load(textureFiles[i].c_str(), &width, &height, &channels, STBI_rgb_alpha);
+        textureSize += width * height * 4;
+
+        if (!pixels) {
+            throw::std::runtime_error("failed to load image texture");
+        }
+
+
+        allPixels.push_back(pixels);
+        layerSize.push_back(width * height * 4);
+    }
+
+    VkBuffer stagingBuffer;
+    VkDeviceMemory stagingBufferMemory;
+
+    createBuffer(deviceParameters.physicalDevice, deviceParameters.logicalDevice, stagingBuffer, textureSize, VK_BUFFER_USAGE_TRANSFER_DST_BIT | VK_BUFFER_USAGE_UNIFORM_TEXEL_BUFFER_BIT | VK_BUFFER_USAGE_STORAGE_TEXEL_BUFFER_BIT, stagingBufferMemory, VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT | VK_MEMORY_PROPERTY_HOST_COHERENT_BIT);
+    vkBindBufferMemory(deviceParameters.logicalDevice, stagingBuffer, stagingBufferMemory, 0);
+
+
+    void* data;
+    vkMapMemory(deviceParameters.logicalDevice, stagingBufferMemory, 0, textureSize, 0, &data);
+    size_t offset = 0;
+
+
+    for (int i = 0; i < textureFiles.size(); i++) {
+        memcpy((char*)data + (offset), allPixels[i], static_cast<size_t>(layerSize[i]));
+        stbi_image_free(allPixels[i]);
+        offset += static_cast<size_t>(layerSize[i]);
+        std::cout << "\n i have completed?";
+    }
+
+
+    vkUnmapMemory(deviceParameters.logicalDevice, stagingBufferMemory);
+
+    Utilityfunctions::createImage(deviceParameters.physicalDevice, deviceParameters.logicalDevice, width, height, VK_FORMAT_R8G8B8A8_SRGB, VK_IMAGE_TILING_OPTIMAL, VK_BUFFER_USAGE_TRANSFER_DST_BIT | VK_BUFFER_USAGE_UNIFORM_TEXEL_BUFFER_BIT | VK_BUFFER_USAGE_STORAGE_TEXEL_BUFFER_BIT, VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT, textureImageStore.image, textureImageStore.memory, textureFiles.size());
+    std::cout << "this is after";
+
+    transitionImageLayout(textureImageStore.image, VK_FORMAT_R8G8B8A8_SRGB, VK_IMAGE_LAYOUT_UNDEFINED, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, textureFiles.size(), deviceParameters.commandPoolTranfers, deviceParameters.logicalDevice, deviceParameters.transferQue);
+    copyBufferToImage(stagingBuffer, textureImageStore.image, static_cast<uint32_t>(width), static_cast<uint32_t>(height), textureFiles.size(), deviceParameters.commandPoolTranfers, deviceParameters.logicalDevice, deviceParameters.transferQue);
+    transitionImageLayout(textureImageStore.image, VK_FORMAT_R8G8B8A8_SRGB, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL, textureFiles.size(), deviceParameters.commandPoolTranfers, deviceParameters.logicalDevice, deviceParameters.transferQue);
+
+    GraphicsQueues queues = Utilityfunctions::findAllQueueFamilies(deviceParameters.physicalDevice, deviceParameters.surface);
+
+    VkCommandBuffer commandBuffer;
+    createSingleUseCommandBuffer(commandBuffer, deviceParameters.commandPoolTranfers, deviceParameters.logicalDevice);
+    VkImageMemoryBarrier barrier{};
+    barrier.sType = VK_STRUCTURE_TYPE_IMAGE_MEMORY_BARRIER;
+    barrier.oldLayout = VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL;
+    barrier.newLayout = VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL;
+    barrier.srcQueueFamilyIndex = queues.parallelTransferQue->graphicsFamily.value();
+    barrier.dstQueueFamilyIndex = queues.graphicsQue.graphicsFamily.value();
+    barrier.image = textureImageStore.image;
+    barrier.subresourceRange.aspectMask = VK_IMAGE_ASPECT_COLOR_BIT;
+    barrier.subresourceRange.baseMipLevel = 0;
+    barrier.subresourceRange.levelCount = 1;
+    barrier.subresourceRange.baseArrayLayer = 0;
+    barrier.subresourceRange.layerCount = 1;
+    barrier.srcAccessMask = VK_ACCESS_TRANSFER_WRITE_BIT;
+    barrier.dstAccessMask = VK_ACCESS_SHADER_READ_BIT;
+
+    vkCmdPipelineBarrier(
+        commandBuffer,
+        VK_PIPELINE_STAGE_TRANSFER_BIT, VK_PIPELINE_STAGE_FRAGMENT_SHADER_BIT,
+        0,
+        0, nullptr,
+        0, nullptr,
+        1, &barrier
+    );
+    //transferImageFunctrion
+    awaitSingleUseCommandBuffer(commandBuffer, deviceParameters.commandPoolTranfers,
+        deviceParameters.logicalDevice, deviceParameters.transferQue);
+
+    return textureImageStore;
 }
 
 GraphicsQueues Utilityfunctions::findAllQueueFamilies(VkPhysicalDevice device, VkSurfaceKHR surface) {

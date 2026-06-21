@@ -13,10 +13,29 @@ struct GraphicsQueues {
 	// TODO add uv for texture wrapping
 };
 
+struct DeviceParameters {
+	VkPhysicalDevice physicalDevice;
+	VkDevice logicalDevice;
+	VkQueue transferQue;
+	VkCommandPool commandPoolTranfers;
+	VkSurfaceKHR surface;
+};
+
+struct TextureImageStore {
+	VkImage image;
+	VkImageView textureView;
+	VkDeviceMemory memory;
+	VkSampler sampler;
+};
+
 class Utilityfunctions {
 
 public:
 	static QueueFamilyIndices findQueueFamilies(VkPhysicalDevice device, VkSurfaceKHR surface);
+
+	//static VkImageView createImageView(DeviceParameters deviceParameters, VkImage image, VkFormat format, VkImageAspectFlags aspectFlags, VkImageViewType viewType, uint32_t layerCount);
+
+	static TextureImageStore createTextureImage(DeviceParameters devicePrameters, const std::vector<std::string>& textureFiles, TextureImageStore textureImageStore);
 
 	static GraphicsQueues findAllQueueFamilies(VkPhysicalDevice device, VkSurfaceKHR surface);
 

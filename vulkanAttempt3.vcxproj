@@ -140,6 +140,7 @@
     <ClCompile Include="GalaxyParser.cpp" />
     <ClCompile Include="GameStateTracker.cpp" />
     <ClCompile Include="pipelineUtilities.cpp" />
+    <ClCompile Include="SkyBoxPipeline.cpp" />
     <ClCompile Include="SpaceObject.cpp" />
     <ClCompile Include="SpaceRegistry.cpp" />
     <ClCompile Include="SphereMesh.cpp" />
@@ -169,6 +170,7 @@
     <ClInclude Include="pipelineUtilities.h" />
     <ClInclude Include="QueueFamilyIndices.h" />
     <ClInclude Include="RenderSpaceObject.h" />
+    <ClInclude Include="SkyBoxPipeline.h" />
     <ClInclude Include="SpaceObject.h" />
     <ClInclude Include="SpaceRegistry.h" />
     <ClInclude Include="SphereMesh.h" />
